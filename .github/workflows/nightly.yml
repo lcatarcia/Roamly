@@ -1,8 +1,13 @@
-name: Nightly
+name: Nightly (settimanale)
 
+# Cadenza settimanale (lunedi' 02:00 UTC) + avvio manuale. Restano solo i controlli che
+# nessun altro workflow esegue e che possono rompersi senza modifiche al codice:
+# drift sul CU SQL Server successivo, bundle di migration e audit vulnerabilita.
+# Suite backend e axe non stanno qui: girano gia' in ci.yml su ogni push e in
+# frontend-e2e.yml sulle PR (TESTING.md #12.2).
 on:
   schedule:
-    - cron: '0 2 * * *'
+    - cron: '0 2 * * 1'
   workflow_dispatch:
 
 permissions:
@@ -13,55 +18,8 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
   DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
   NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
-  CONFIGURATION: Release
 
 jobs:
-  backend-suite:
-    name: Backend - suite completa su immagine SQL Server pinnata
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-
-    steps:
-      - name: Checkout del repository
-        uses: actions/checkout@v4
-
-      - name: Installazione dell'SDK .NET dal pin di global.json
-        uses: actions/setup-dotnet@v4
-        with:
-          global-json-file: global.json
-
-      - name: Ripristino della cache NuGet
-        uses: actions/cache@v4
-        with:
-          path: ${{ env.NUGET_PACKAGES }}
-          key: nuget-${{ runner.os }}-${{ hashFiles('Directory.Packages.props', 'global.json', '**/*.csproj') }}
-          restore-keys: |
-            nuget-${{ runner.os }}-
-
-      - name: Restore
-        run: dotnet restore Roamly.slnx
-
-      - name: Build della solution
-        run: dotnet build Roamly.slnx --configuration $CONFIGURATION --no-restore
-
-      - name: Test L0 - Roamly.Domain.Tests
-        run: dotnet test --project tests/Roamly.Domain.Tests --configuration $CONFIGURATION --no-build
-
-      - name: Test L0 - Roamly.Model.Tests
-        run: dotnet test --project tests/Roamly.Model.Tests --configuration $CONFIGURATION --no-build
-
-      - name: Test L1 e L2 - Roamly.IntegrationTests
-        run: dotnet test --project tests/Roamly.IntegrationTests --configuration $CONFIGURATION --no-build
-
-      - name: Pubblicazione delle misure di tempo
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: tempi-backend-nightly
-          path: TestResults/
-          if-no-files-found: warn
-          retention-days: 14
-
   sqlserver-next-cu:
     name: Drift - test B sul CU successivo
     runs-on: ubuntu-latest
@@ -157,35 +115,6 @@ jobs:
       - name: Test B - schema completo sul CU successivo
         if: steps.next-cu.outputs.available == 'true'
         run: dotnet test --project tests/Roamly.IntegrationTests --configuration Release
-
-  frontend-e2e:
-    name: Frontend - axe sui due temi
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    defaults:
-      run:
-        working-directory: frontend/roamly-web
-
-    steps:
-      - name: Checkout del repository
-        uses: actions/checkout@v4
-
-      - name: Installazione di Node.js compatibile con Vite 8
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22.18.0
-          cache: npm
-          cache-dependency-path: frontend/roamly-web/package-lock.json
-
-      - name: Installazione riproducibile delle dipendenze
-        run: npm ci
-
-      - name: Installazione di Chromium e delle dipendenze di sistema
-        run: npx playwright install --with-deps chromium
-
-      - name: axe sui temi chiaro e scuro
-        run: npm run design:axe
 
   migration-bundle:
     name: Migration - bundle ed esecuzione su database vuoto

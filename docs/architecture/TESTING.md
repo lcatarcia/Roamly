@@ -604,7 +604,7 @@ Derivano da R14, R17, R20, R23, R25 ([`ADR-0007`](../adr/0007-design-system.md))
 |---|---|---|
 | a | **Matrice di contrasto**: le 47 coppie testo/sfondo rispettano WCAG AA **su entrambi i temi** (R14) | **L3**, bloccante |
 | b | **Copertura del manifesto**: ogni token usato nel codice esiste nel manifesto, e nessun token dichiarato è orfano | **L3**, bloccante |
-| c | **`axe` sulle pagine principali**, eseguito **due volte**, una per tema | **L4** (PR + nightly) |
+| c | **`axe` sulle pagine principali**, eseguito **due volte**, una per tema | **L4** (PR) |
 | d | **`prefers-reduced-motion`**: nessuna animazione oltre la soglia dichiarata (R20) | **L4** |
 | e | **Cancellazione account da sola tastiera**: flusso percorribile, conferma mai raggiungibile per errore | **L4** |
 | f | **Date di cancellazione dal server**: il client le mostra, non le ricalcola (R23) | **L2 + L3** |
@@ -626,7 +626,7 @@ Derivano da R14, R17, R20, R23, R25 ([`ADR-0007`](../adr/0007-design-system.md))
 
 Il frontend esegue verificatori Node senza browser; non usa `design:check` perche' quel comando include `design:axe`. I tempi riportati per il backend sono stime dell'ADR; il tempo frontend va misurato dopo la prima esecuzione GitHub Actions.
 
-Quelli sopra sono i controlli automatici dei workflow. In locale si possono eseguire gli stessi script `npm run` senza installare dipendenze; `npm ci` e' il ripristino riproducibile usato dai runner. Per `design:axe` occorre anche installare Chromium, come fanno i workflow PR e nightly.
+Quelli sopra sono i controlli automatici dei workflow. In locale si possono eseguire gli stessi script `npm run` senza installare dipendenze; `npm ci` e' il ripristino riproducibile usato dai runner. Per `design:axe` occorre anche installare Chromium, come fa il workflow PR.
 
 ⚠️ `backend-fast` **non** è un gate di `backend-integration` (niente `needs:`): devono poter fallire entrambi.
 
@@ -640,17 +640,17 @@ Il package non definisce uno script E2E distinto per reduced-motion o per la can
 
 ### 12.2 `nightly.yml`
 
-Pianificazione: ogni giorno alle **02:00 UTC** (`0 2 * * *`), con `workflow_dispatch` per esecuzione manuale.
+Pianificazione: ogni **lunedì alle 02:00 UTC** (`0 2 * * 1`), con `workflow_dispatch` per esecuzione manuale. Il nome del file resta `nightly.yml` per continuità con ADR-0009.
 
 | Cosa | Perché |
 |---|---|
-| Suite completa dei tre progetti backend nominati: Domain, Model e IntegrationTests | L0, L1 e L2 senza includere per sbaglio benchmark |
-| Script `design:axe` con Chromium sui due temi | accessibilita browser senza gravare sul job non-browser |
 | `FullSchemaCreationTests` (test B) col tag CU successivo derivato dal pin, se il manifest e' disponibile | rilevare drift prima dell'aggiornamento del pin; HTTP 404 salta esplicitamente solo il test di drift |
 | `dotnet ef migrations bundle`, poi esecuzione su SQL Server vuoto | `DEVOPS.md` §2.1 |
-| `dotnet list Roamly.slnx package --vulnerable --include-transitive` | audit delle dipendenze dirette e transitive |
+| `dotnet restore Roamly.slnx`, poi `dotnet list Roamly.slnx package --vulnerable --include-transitive` | audit delle dipendenze dirette e transitive: il rilevatore effettivo e' il restore (NuGetAudit + `TreatWarningsAsErrors` trasformano NU1901-NU1904 in errore), `dotnet list` produce il report |
 
-Il tag SQL Server resta definito una sola volta in `SqlServerImage.cs`: il job di drift deriva registry e repository dal tag, poi controlla il manifest Docker Registry v2 del CU successivo con timeout limitato. Se il registry restituisce HTTP 404, il workflow emette un `::notice::` e salta solo il test di drift; errori di rete e altri status HTTP falliscono chiaramente. Solo se l'immagine esiste, il checkout effimero del runner viene modificato per il test B. Il pin versionato e il job della suite sul baseline non cambiano. Il job migration legge il tag pinnato dalla stessa costante e avvia il container temporaneo. Nessun tag immagine e' duplicato nei workflow.
+> **Scostamento da ADR-0009.** L'ADR prevedeva un nightly giornaliero che rieseguisse anche la suite backend e `design:axe`. Restano solo i controlli che nessun altro workflow esegue e che possono rompersi **senza modifiche al codice**: advisory NuGet, CU SQL Server successivo, bundle di migration. La suite backend gira già in `ci.yml` a ogni push e `design:axe` in `frontend-e2e.yml` sulle PR; a codice fermo, con pacchetti e immagine SQL pinnati e SDK pinnato alla feature band (`latestPatch`), rieseguirle ogni notte duplica il segnale. La cadenza settimanale accetta fino a sette giorni di latenza nel rilevare un advisory, in cambio di meno rumore. Va riconsiderata quando ci saranno deploy frequenti in produzione.
+
+Il tag SQL Server resta definito una sola volta in `SqlServerImage.cs`: il job di drift deriva registry e repository dal tag, poi controlla il manifest Docker Registry v2 del CU successivo con timeout limitato. Se il registry restituisce HTTP 404, il workflow emette un `::notice::` e salta solo il test di drift; errori di rete e altri status HTTP falliscono chiaramente. Solo se l'immagine esiste, il checkout effimero del runner viene modificato per il test B. Il pin versionato non cambia; la suite sul baseline gira in `ci.yml` (`backend-integration`). Il job migration legge il tag pinnato dalla stessa costante e avvia il container temporaneo. Nessun tag immagine e' duplicato nei workflow.
 
 ### 12.3 Pre-commit locale (facoltativo, raccomandato)
 
@@ -744,7 +744,7 @@ npm run design:guard-font-assets
 
 `design:coverage` esegue prima `node --test scripts/tests/contrast-coverage.test.mjs`, poi analizza classi statiche JSX (con ereditarietà dei token nei discendenti), stringhe `cva()` e CSS `@apply`; confronta ciascuna coppia foreground/superficie nei due temi col manifesto. I conteggi dichiarati sono validati da `design:contrast`, eseguito prima nella suite `design:check`; i test Node includono anche casi di conteggio. I limiti statici sono documentati in ADR-0007 R14: classi runtime, composizione fra componenti separati, colori inline/CSS-in-JS e blending numerico delle classi con opacità non sono risolti dal parser.
 
-Gli altri script elencati esistono nel `package.json` attuale e non avviano un browser. La guardia R18/R19/R22 va eseguita dopo `npm run build`: verifica budget e origini locali dei font, riferimenti esterni riconoscibili negli asset HTML/CSS/JS emessi e applicazione CSS/usi statici delle classi display. Non rileva metadati interni WOFF2, URL costruiti dinamicamente o occorrenze runtime composte da componenti figli. `design:axe` e' eseguito solo dai workflow PR e nightly dopo l'installazione di Chromium. `npm run test`, `npm run e2e`, `fonts:budget` e `no-external-assets` non sono script presenti nel package, quindi non sono dichiarati come controlli eseguiti.
+Gli altri script elencati esistono nel `package.json` attuale e non avviano un browser. La guardia R18/R19/R22 va eseguita dopo `npm run build`: verifica budget e origini locali dei font, riferimenti esterni riconoscibili negli asset HTML/CSS/JS emessi e applicazione CSS/usi statici delle classi display. Non rileva metadati interni WOFF2, URL costruiti dinamicamente o occorrenze runtime composte da componenti figli. `design:axe` e' eseguito solo dal workflow PR dopo l'installazione di Chromium. `npm run test`, `npm run e2e`, `fonts:budget` e `no-external-assets` non sono script presenti nel package, quindi non sono dichiarati come controlli eseguiti.
 
 > **Perché `--project` e mai `--solution` negli step di test.** È il modo in cui **R39** (ADR-0009) resta in vigore da sola: quando `Roamly.Benchmarks` entrerà nella solution, un `dotnet test --solution` lo eseguirebbe in CI senza che nessuno debba dimenticarsene. Con progetti nominati, includerlo richiede una modifica deliberata di `ci.yml`.
 >
