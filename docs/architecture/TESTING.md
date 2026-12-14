@@ -348,7 +348,7 @@ Gli integration test non possono usare un header `Authorization`. Servono:
 - un `WebApplicationFactory` che esegua un **vero login** e conservi il cookie in un `HttpClient` con `CookieContainer`;
 - due client preconfigurati (`AsUserA`, `AsUserB`), fondamento dei test di ownership.
 
-- Il progetto `Roamly.IntegrationTests` usa `Microsoft.AspNetCore.Mvc.Testing` **10.0.13** per il seam `WebApplicationFactory` dei test L2.
+- Il progetto `Roamly.IntegrationTests` usa `Microsoft.AspNetCore.Mvc.Testing` **10.0.16** per il seam `WebApplicationFactory` dei test L2.
 
 **Antiforgery (R35): resta attivo.** ❌ È **vietato** disattivarlo nell'ambiente di test: smetterebbe di testare una barriera reale. ✅ L'estrazione del token vive **dentro `RoamlyClient`** e **non compare mai nel corpo di un test** — è l'unica conciliazione possibile tra "antiforgery attivo" e "un test di ownership costa una riga". Senza questa regola scritta, la tensione si risolve da sola nel modo sbagliato.
 
@@ -686,7 +686,7 @@ npm run e2e
 
 ### Migration
 
-Il tool `dotnet-ef` è pinnato a **10.0.13** in `.config/dotnet-tools.json`, allineato ai pacchetti EF Core. Su una macchina nuova serve `dotnet tool restore` **prima** di qualunque comando `ef`; un tool globale più vecchio del runtime è un disallineamento, non un dettaglio.
+Il tool `dotnet-ef` è pinnato a **10.0.16** in `.config/dotnet-tools.json`, allineato ai pacchetti EF Core. Su una macchina nuova serve `dotnet tool restore` **prima** di qualunque comando `ef`; un tool globale più vecchio del runtime è un disallineamento, non un dettaglio.
 
 ```powershell
 dotnet tool restore
