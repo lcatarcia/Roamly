@@ -5,7 +5,7 @@
 # L0 e uno L1 sono informazioni diverse e vederne una sola raddoppia i giri di correzione.
 #
 # Il job frontend esegue i controlli locali Node non-browser. axe/E2E gira nel workflow
-# frontend-e2e.yml sulle PR e nel nightly.yml; non viene aggiunto il trigger pull_request
+# frontend-e2e.yml sulle PR; non viene aggiunto il trigger pull_request
 # a questo workflow.
 #
 # ⚠️ Il tag dell'immagine SQL Server non compare qui, e non deve comparirci mai (R36,

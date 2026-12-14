@@ -23,7 +23,7 @@ Build             Lint/design
 Test              Build
    └────┬────────────┘
         ▼
- Nightly separato: suite, E2E, drift SQL,
+ Nightly settimanale: drift SQL,
  migration bundle e audit vulnerabilita
 ```
 
@@ -35,7 +35,7 @@ Il planning originale proponeva 5 workflow (`ci.yml`, `backend.yml`, `frontend.y
 
 - **`ci.yml`** — trigger `push` + `workflow_dispatch`, con tre job paralleli: `backend-fast` (L0: build + test senza database, **nessun Docker**), `backend-integration` (L1: Testcontainers + test dello schema completo) e `frontend` (lint, verificatori di design non-browser, i18n e build);
 - **`frontend-e2e.yml`** — trigger `pull_request`; installa Chromium ed esegue lo script axe sui temi chiaro e scuro. Il trigger PR resta separato da `ci.yml`;
-- **`nightly.yml`** — pianificato ogni giorno alle 02:00 UTC; suite backend, axe, prova di drift col CU SQL Server successivo quando il manifest esiste (altrimenti il solo drift e' esplicitamente saltato su HTTP 404), bundle migration su database vuoto e audit vulnerabilita;
+- **`nightly.yml`** — pianificato ogni lunedì alle 02:00 UTC, più avvio manuale; prova di drift col CU SQL Server successivo quando il manifest esiste (altrimenti il solo drift e' esplicitamente saltato su HTTP 404), bundle migration su database vuoto e audit vulnerabilita. Suite backend e axe non sono duplicate qui: girano in `ci.yml` e `frontend-e2e.yml` ([`TESTING.md`](TESTING.md) §12.2);
 - **workflow di bootstrap** — manuale e non creato. Il workflow applicativo `release.yml` ha una copia di revisione identica in `infra/workflows/`; la modifica locale preflight deve passare PR/CI prima della release. Environments, ruleset, federazione OIDC e i cinque ruoli RBAC ristretti sono configurati live. Il nuovo preflight verifica il principal fresco dopo la prima approvazione Environment, prima di build/push/what-if; non è stato eseguito. I successi legacy non validano questo candidato. L'accesso umano al Key Vault è documentato in §2.3; lo stato operativo e i gate restano descritti sotto.
 
 Si splitta solo quando la CI diventa effettivamente lenta o eterogenea.
